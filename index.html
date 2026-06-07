@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSE 旅遊與款待科 - 21國核心資訊三合一溫習站</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-flashcard: #e67e22; /* 閃卡挑戰：橙色 */
+            --accent-quiz: #2980b9;      /* 情境測驗：藍色 */
+            --accent-timer: #8e44ad;     /* 時區計時賽：紫色 */
+            --success-color: #27ae60;
+            --error-color: #c0392b;
+            --bg-color: #f4f6f7;
+            --card-bg: #ffffff;
+            --card-back-bg: #fdf2e9;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--primary-color);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+            font-size: 1.8em;
+            color: var(--primary-color);
+        }
+
+        .subtitle {
+            color: #7f8c8d;
+            font-size: 0.85em;
+        }
+
+        /* 頂部導航列：切換三個遊戲 */
+        nav {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            background: #e2e8f0;
+            padding: 6px;
+            border-radius: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        nav button {
+            padding: 10px 15px;
+            border: none;
+            background: none;
+            color: #4a5568;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.2s;
+        }
+
+        nav button.active-flash { background-color: var(--accent-flashcard); color: white; box-shadow: 0 4px 6px rgba(230, 126, 34, 0.2); }
+        nav button.active-quiz { background-color: var(--accent-quiz); color: white; box-shadow: 0 4px 6px rgba(41, 128, 185, 0.2); }
+        nav button.active-timer { background-color: var(--accent-timer); color: white; box-shadow: 0 4px 6px rgba(142, 68, 173, 0.2); }
+
+        /* 遊戲視窗公共樣式 */
+        .game-window {
+            display: none;
+            width: 100%;
+            max-width: 550px;
+        }
+
+        .game-window.active {
+            display: block;
+        }
+
+        .progress-container {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .progress-bar {
+            width: 100%;
+            background-color: #e0e0e0;
+            height: 8px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        /* --- 遊戲一：閃卡樣式 --- */
+        .flashcard-wrapper { perspective: 1000px; width: 100%; height: 360px; cursor: pointer; margin-bottom: 20px; }
+        .flashcard { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.2); box-shadow: 0 8px 16px rgba(0,0,0,0.1); border-radius: 12px; }
+        .flashcard.flipped { transform: rotateY(180deg); }
+        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 12px; padding: 25px; box-sizing: border-box; border: 2px solid #e2e8f0; display: flex; flex-direction: column; }
+        .card-front { background-color: var(--card-bg); justify-content: space-between; }
+        .exam-tag { align-self: flex-start; background-color: #f1f2f6; color: var(--accent-flashcard); padding: 4px 10px; border-radius: 4px; font-size: 0.8em; font-weight: bold; border-left: 4px solid var(--accent-flashcard); }
+        .clue-box { margin: 15px 0; background: #fafafa; border: 1px dashed #cbd5e0; padding: 15px; border-radius: 8px; flex-grow: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+        .clue-item { font-size: 1.05em; line-height: 1.4; }
+        .clue-label { font-weight: bold; color: #7f8c8d; background: #eaeaea; padding: 2px 6px; border-radius: 4px; font-size: 0.85em; margin-right: 8px; }
+        .hint-click { text-align: center; font-size: 0.8em; color: #95a5a6; }
+        .card-back { background-color: var(--card-back-bg); transform: rotateY(180deg); justify-content: space-between; }
+        .answer-header { text-align: center; border-bottom: 2px solid var(--accent-flashcard); padding-bottom: 8px; }
+        .answer-region { font-size: 0.85em; color: #7f8c8d; display: block; }
+        .answer-country { font-size: 2em; font-weight: bold; color: var(--primary-color); }
+        .answer-details { font-size: 0.95em; background: rgba(255,255,255,0.75); padding: 10px; border-radius: 6px; margin: 10px 0; }
+        .dse-tip { background-color: #fdedec; border: 1px solid #f5b7b1; padding: 8px 12px; border-radius: 6px; font-size: 0.85em; color: var(--error-color); line-height: 1.4; }
+        .dse-tip strong { display: block; margin-bottom: 2px; }
+        .controls { display: flex; gap: 12px; width: 100%; }
+        .btn { flex: 1; padding: 12px; border: none; border-radius: 6px; font-size: 0.95em; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+        .btn-prev { background-color: #e2e8f0; color: #4a5568; }
+        .btn-prev:hover { background-color: #cbd5e0; }
+        .btn-flash-next { background-color: var(--accent-flashcard); color: white; }
+        .btn-flash-next:hover { background-color: #d35400; }
+
+        /* --- 遊戲二：情境測驗樣式 --- */
+        .quiz-card { background-color: var(--card-bg); border-radius: 12px; box-shadow: 0 6px 15px rgba(0,0,0,0.06); padding: 25px; box-sizing: border-box; border: 1px solid #e2e8f0; }
+        .score-board { color: var(--accent-quiz); background: #e1f5fe; padding: 4px 12px; border-radius: 20px; }
+        .question-text { font-size: 1.1em; line-height: 1.5; margin-bottom: 20px; font-weight: 600; }
+        .options-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+        .option-btn { padding: 14px; text-align: left; background-color: #fff; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 0.95em; cursor: pointer; transition: all 0.2s; color: var(--primary-color); font-weight: 500; }
+        .option-btn:hover:not([disabled]) { background-color: #f7fafc; border-color: #cbd5e0; }
+        .option-btn.correct { background-color: #e8f5e9 !important; border-color: var(--success-color) !important; color: var(--success-color) !important; font-weight: bold; }
+        .option-btn.wrong { background-color: #ffebee !important; border-color: var(--error-color) !important; color: var(--error-color) !important; }
+        .explanation-box { display: none; background-color: #f8fafc; border-left: 5px solid var(--accent-quiz); padding: 15px; border-radius: 4px; margin-top: 15px; font-size: 0.9em; line-height: 1.4; }
+        .explanation-box strong { color: var(--accent-quiz); display: block; margin-bottom: 5px; }
+        .action-container { display: flex; justify-content: flex-end; margin-top: 15px; }
+        .btn-quiz-next { display: none; background-color: var(--accent-quiz); color: white; padding: 12px 24px; border: none; border-radius: 6px; font-size: 0.95em; font-weight: bold; cursor: pointer; }
+        .btn-quiz-next:hover { background-color: #1b4f72; }
+
+        /* --- 遊戲三：時區計時賽新增樣式 --- */
+        .timer-card { background-color: var(--card-bg); border-radius: 12px; box-shadow: 0 6px 15px rgba(0,0,0,0.06); padding: 25px; box-sizing: border-box; border: 1px solid #e2e8f0; display: flex; flex-direction: column; align-items: center; }
+        .timer-header-box { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .time-countdown { font-size: 1.3em; font-weight: bold; color: var(--error-color); background: #fdedec; padding: 5px 15px; border-radius: 6px; border: 1px solid #f5b7b1; }
+        .time-countdown.normal { color: var(--accent-timer); background: #f3e5f5; border-color: #d1c4e9; }
+        .timer-score { color: var(--accent-timer); background: #f3e5f5; padding: 4px 12px; border-radius: 20px; font-weight: bold; }
+        
+        .scenario-box { width: 100%; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; margin-bottom: 20px; text-align: center; }
+        .base-time-title { font-size: 0.9em; color: #7f8c8d; font-weight: bold; margin-bottom: 5px; }
+        .base-time-display { font-size: 1.6em; font-weight: bold; color: var(--primary-color); letter-spacing: 1px; }
+        .target-country-display { font-size: 1.8em; font-weight: bold; color: var(--accent-timer); margin: 15px 0 5px 0; }
+        .target-tz-hint { font-size: 0.9em; color: #7f8c8d; margin-bottom: 10px; }
+
+        .time-options-grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px; }
+        .btn-time-option { padding: 15px; font-size: 1.1em; font-weight: bold; border: 2px solid #e2e8f0; background: #fff; border-radius: 8px; cursor: pointer; transition: all 0.2s; text-align: center; }
+        .btn-time-option:hover:not([disabled]) { background-color: #f8fafc; border-color: #cbd5e0; }
+        .btn-time-option.correct { background-color: #e8f5e9 !important; border-color: var(--success-color) !important; color: var(--success-color) !important; }
+        .btn-time-option.wrong { background-color: #ffebee !important; border-color: var(--error-color) !important; color: var(--error-color) !important; }
+        
+        .start-overlay { text-align: center; padding: 40px 20px; }
+        .start-overlay h2 { color: var(--accent-timer); margin-bottom: 10px; }
+        .start-overlay p { color: #7f8c8d; font-size: 0.95em; line-height: 1.5; margin-bottom: 25px; }
+        .btn-start-game { background-color: var(--accent-timer); color: white; padding: 14px 35px; border: none; border-radius: 8px; font-size: 1.1em; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(142, 68, 173, 0.3); }
+        .btn-start-game:hover { background-color: #6c3483; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>DSE 旅款科核心資訊三合一溫習站</h1>
+        <div class="subtitle">涵蓋全 21 國：閃卡 ➔ 模擬 MC ➔ 時區速度計時賽</div>
+    </header>
+
+    <nav>
+        <button id="navFlash" class="active-flash" onclick="switchGame('flashcard')">1. 逆向線索閃卡</button>
+        <button id="navQuiz" onclick="switchGame('quiz')">2. 情境解謎測驗 (Quiz)</button>
+        <button id="navTimer" onclick="switchGame('timer')">3. 時區計算計時賽 ⏱️</button>
+    </nav>
+
+    <div id="windowFlashcard" class="game-window active">
+        <div class="progress-container"><span id="flashProgressText">記憶進度：1 / 21</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="flashProgressFill" style="background-color: var(--accent-flashcard);"></div></div>
+        <div class="flashcard-wrapper" onclick="flipCard()">
+            <div class="flashcard" id="card">
+                <div class="card-face card-front">
+                    <span class="exam-tag" id="examTag">模擬線索情境 #1</span>
+                    <div class="clue-box">
+                        <div class="clue-item"><span class="clue-label">地理特徵</span><span id="clue1">--</span></div>
+                        <div class="clue-item"><span class="clue-label">官方語言</span><span id="clue2">--</span></div>
+                        <div class="clue-item"><span class="clue-label">核心貨幣</span><span id="clue3">--</span></div>
+                    </div>
+                    <span class="hint-click">💡 心中默念答案，點擊卡牌翻面核對</span>
+                </div>
+                <div class="card-face card-back">
+                    <div class="answer-header">
+                        <span class="answer-region" id="ansRegion">--</span>
+                        <span class="answer-country" id="ansCountry">--</span>
+                    </div>
+                    <div class="answer-details">
+                        <strong>完整核心資料：</strong><br>
+                        • 首都：<span id="ansCapital">--</span><br>
+                        • 時區：<span id="ansTimezone">--</span>
+                    </div>
+                    <div class="dse-tip"><strong>⚠️ DSE 應試避坑提示：</strong><span id="ansTip">--</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="controls">
+            <button class="btn btn-prev" onclick="prevFlashCard()">上一個</button>
+            <button class="btn btn-flash-next" onclick="nextFlashCard()">下一題 / 我記住了</button>
+        </div>
+    </div>
+
+    <div id="windowQuiz" class="game-window">
+        <div class="progress-container">
+            <span id="quizProgressText">問題 1 / 8</span>
+            <span class="score-board" id="scoreText">得分：0</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="quizProgressFill" style="background-color: var(--accent-quiz);"></div></div>
+        <div class="quiz-card">
+            <div class="question-text" id="questionText">正在載入試題線索...</div>
+            <div class="options-list" id="optionsList"></div>
+            <div class="explanation-box" id="explanationBox">
+                <strong>🎯 DSE 考點精準拆解：</strong><span id="explanationText">解析內容</span>
+            </div>
+            <div class="action-container">
+                <button class="btn-quiz-next" id="quizNextBtn" onclick="loadNextQuizQuestion()">下一題 ➔</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="windowTimer" class="game-window">
+        <div class="timer-card start-overlay" id="timerStartScreen">
+            <h2>⏱️ 世界時區計算大挑戰</h2>
+            <p>
+                DSE 旅款科必定考核長途飛行的時差換算！<br>
+                遊戲將會**隨機給予一個香港時間 (UTC+8)**，你必須在 **30 秒**之內，精準推算出目標國家在筆記記載時區底下的當地時間。答對越多得分越高！
+            </p>
+            <button class="btn-start-game" onclick="startTimerGame()">立刻開啟挑戰 ➔</button>
+        </div>
+
+        <div class="timer-card" id="timerGameplayScreen" style="display:none;">
+            <div class="timer-header-box">
+                <span class="time-countdown normal" id="countdownDisplay">剩餘時間：30 秒</span>
+                <span class="timer-score" id="timerScoreText">得分：0</span>
+            </div>
+            <div class="scenario-box">
+                <div class="base-time-title">當前香港基準時間 (UTC+8)</div>
+                <div class="base-time-display" id="hkTimeDisplay">下午 03:00 (週一)</div>
+                
+                <div class="target-country-display" id="targetCountryDisplay">加拿大 (渥太華)</div>
+                <div class="target-tz-hint" id="targetTzHint">筆記時區：UTC/GMT -3 至 -7</div>
+            </div>
+            <div class="time-options-grid" id="timeOptionsGrid"></div>
+            <div class="explanation-box" id="timerExplBox" style="display:block; width:100%; box-sizing:border-box; margin-top:5px; background:#fdf2e9; border-color:var(--accent-timer);">
+                <strong>💡 快捷解題思路：</strong><span id="timerExplText">選出答案後將在此顯示計算法。</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 完整核心數據庫（完全對照筆記） ---
+        const countriesDatabase = [
+            { region: "亞洲", country: "中國", capital: "北京", timezone: "UTC/GMT +8", tzValue: 8, clues: ["位於東亞，其首都是重要的政治與文化中心", "官方語言為普通話", "使用人民幣 (CNY)"], tip: "基本地理方位常在 DSE 第一卷現身。" },
+            { region: "亞洲", country: "馬來西亞", capital: "吉隆坡", timezone: "UTC/GMT+8", tzValue: 8, clues: ["與香港處於同一時區 (UTC+8) 的東南亞國家", "主要官方語言為馬來語", "官方貨幣為零吉 (MYR)"], tip: "記住馬來西亞使用『零吉 (MYR)』，與香港完全無時差。" },
+            { region: "亞洲", country: "泰國", capital: "曼谷", timezone: "UTC/GMT +7", tzValue: 7, clues: ["時區比香港慢 1 小時 (UTC+7) 的熱帶度假大國", "官方語言為泰語", "貨幣名稱簡稱為 THB"], tip: "DSE 經典時區熱點。從香港飛往曼谷需注意 1 小時的時差倒退（減1小時）。" },
+            { region: "非洲", country: "摩洛哥", capital: "拉巴特", timezone: "UTC/GMT", tzValue: 0, clues: ["位於北非，與格林威治標準時間(UTC/GMT)同步", "官方語言含阿拉伯文和巴巴里語", "官方貨幣為迪拉姆 (MAD)"], tip: "超級大考點！摩洛哥時區為 UTC+0（比香港慢 8 小時），貨幣為 MAD 勿與杜拜混淆。" },
+            { region: "非洲", country: "南非", capital: "普利托里亞(行政)", timezone: "UTC/GMT +2", tzValue: 2, clues: ["位於非洲最南端，時區為 UTC/GMT +2", "官方語言包含英語、南非荷蘭語", "官方貨幣為南非蘭特 (ZAR)"], tip: "高危陷阱！南非時區為 UTC+2（比香港慢 6 小時）。筆記指定『行政首都：普利托里亞』。" },
+            { region: "非洲", country: "突尼斯", capital: "突尼斯", timezone: "UTC/GMT +1", tzValue: 1, clues: ["首都市名與國家名完全相同", "時區為 UTC/GMT +1，官方語言為阿拉伯言", "貨幣為突尼斯第納爾 (TND)"], tip: "時區為 UTC+1（比香港慢 7 小時）。注意首都就是突尼斯市。" },
+            { region: "歐洲", country: "法國", capital: "巴黎", timezone: "UTC/GMT+2", tzValue: 2, clues: ["全球到訪旅客量極高的歐洲大國，時區為 UTC/GMT+2", "官方語言為法語", "使用歐元 (EUR)"], tip: "時區為 UTC+2（比香港慢 6 小時），與意大利相同。" },
+            { region: "歐洲", country: "意大利", capital: "羅馬", timezone: "UTC/GMT +2", tzValue: 2, clues: ["首都市歷史古城羅馬，時區為 UTC/GMT +2", "官方語言為意大利語", "使用歐元 (EUR)"], tip: "時區為 UTC+2（比香港慢 6 小時）。常在歐洲聯遊飛行計算題出現。" },
+            { region: "歐洲", country: "西班牙", capital: "馬德里", timezone: "UTC/GMT +1", tzValue: 1, clues: ["位於伊比利亞半島，時區為 UTC/GMT +1", "官方語言為西班牙語(官方)", "使用歐元 (EUR)"], tip: "警惕時區！筆記標註其時區為 UTC/GMT +1（比香港慢 7 小時）。" },
+            { region: "中東", country: "阿聯酋 - 迪拜", capital: "阿布扎比(阿聯酋總首都)", timezone: "UTC/GMT +4", tzValue: 4, clues: ["中東著名的奢華旅遊與航空樞紐 hub", "官方語言為阿拉伯語", "官方貨幣為迪拉姆 (AED)"], tip: "骨灰級陷阱！時區為 UTC+4（比香港慢 4 小時）。總首都是阿布扎比！" },
+            { region: "中東", country: "沙特阿拉伯", capital: "利雅德", timezone: "UTC/GMT +3", tzValue: 3, clues: ["中東面積巨大的伊斯蘭核心國，首都是利雅德", "官方語言為阿拉伯語(官方)", "官方貨幣為沙特阿拉伯里亞爾 (SAR)"], tip: "時區為 UTC+3（比香港慢 5 小時），是朝聖旅遊代表。" },
+            { region: "中東", country: "埃及", capital: "開羅", timezone: "UTC/GMT +2", tzValue: 2, clues: ["跨非亞兩洲，以金字塔等歷史遺址聞名，時區 UTC+2", "官方語言為阿拉伯語(官方)", "貨幣為埃及鎊 (EGP)"], tip: "時區為 UTC+2（比香港慢 6 小時）。官方貨幣為埃及鎊。" },
+            { region: "北美洲", country: "加拿大", capital: "渥太華", timezone: "UTC/GMT-3 至 -7", tzValue: -5, clues: ["幅員遼闊，橫跨多個時區的北美大國", "官方語言為英語和法語", "官方貨幣為加拿大元 (CAD)"], tip: "橫跨多時區（筆記記載 -3 至 -7）。為簡化時區考題，基準計算以其首都渥太華所在的 UTC-5（比香港慢 13 小時）為核心。" },
+            { region: "北美洲", country: "美國", capital: "華盛頓特區", timezone: "UTC/GMT-4 至 -10", tzValue: -5, clues: ["跨越本土至太平洋多個時區", "官方語言為英語，貨幣為 USD", "首都是華盛頓哥倫比亞特區"], tip: "橫跨多時區。時區基準計算以首都華盛頓所在的東岸時區 UTC-5（比香港慢 13 小時）為核心。" },
+            { region: "北美洲", country: "墨西哥", capital: "墨西哥城", timezone: "UTC/GMT -5", tzValue: -5, clues: ["位於北美洲南部，時區為 UTC/GMT -5", "官方語言為西班牙語", "官方貨幣為墨西哥比索 (MXN)"], tip: "時區為 UTC-5（比香港慢 13 小時），官方語言為西班牙語。" },
+            { region: "大洋洲", country: "澳洲", capital: "坎培拉", timezone: "UTC/GMT+8 至 +10", tzValue: 10, clues: ["橫跨三個時區，首都是坎培拉", "官方語言為英語", "官方貨幣為澳元 (AUD)"], tip: "橫跨多時區。基準時區計算以首都坎培拉及東岸大城市所在的 UTC+10（比香港快 2 小時）為核心。" },
+            { region: "大洋洲", country: "新西蘭", capital: "威靈頓", timezone: "UTC/GMT +12", tzValue: 12, clues: ["位於南太平洋，時區高達 UTC/GMT +12", "官方語言為英語", "官方貨幣為紐元 (NZD)"], tip: "時區大魔王！UTC+12 意味著它比香港快 4 小時。長途飛行及季節倒轉是必考點。" },
+            { region: "大洋洲", country: "巴布亞新幾內亞", capital: "莫爾茲比港", timezone: "UTC/GMT+10", tzValue: 10, clues: ["大洋洲島國，首都是莫爾茲比港", "官方語言為皮欽語和英語", "官方貨幣為巴布新幾內亞吉納 (PGK)"], tip: "時區為 UTC+10（比香港快 2 小時）。香港特區護照持有人前往此地『須簽證』。" },
+            { region: "南美洲", country: "阿根廷", capital: "布宜諾斯艾利斯", timezone: "UTC/GMT-3", tzValue: -3, clues: ["位於南美洲南部，首都是布宜諾斯艾利斯", "官方語言為西班牙語", "官方貨幣為阿根廷比索 (ARS)"], tip: "時區為 UTC-3（比香港慢 11 小時）。與智利相鄰但時區不同。" },
+            { region: "南美洲", country: "巴西", capital: "巴西利亞", timezone: "UTC/GMT-2 至 -4", tzValue: -3, clues: ["南美洲面積最大、跨多個時區的國家", "官方語言為葡萄牙語", "官方貨幣為巴西雷亞爾 (BRL)"], tip: "跨多時區。基準計算以首都巴西利亞所在的 UTC-3（比香港慢 11 小時）為核心。" },
+            { region: "南美洲", country: "智利", capital: "聖地牙哥", timezone: "UTC/GMT -4", tzValue: -4, clues: ["國土狹長，首都是聖地牙哥", "時區為 UTC/GMT -4，官方語言為西班牙語", "官方貨幣為智利比索 (CLP)"], tip: "時區為 UTC-4（比香港慢 12 小時），比阿根廷慢 1 小時。" }
+        ];
+
+        // 遊戲二：情境 MC 題目數據（同前）
+        const quizQuestions = [
+            { question: "某旅行社正計劃為一班持香港特區護照的長者規劃「地中海與北非跨國歷史文化遊」。旅行社職員指出，該團其中一個目的地是北非國家，與格林威治標準時間 (UTC/GMT) 完全同步，但旅客必須注意將手中的港幣兌換為「迪拉姆」方可進行消閒購物。根據你的旅款科基本旅遊資料，該國家最可能是以下哪一個？", options: ["突尼斯", "沙特阿拉伯", "阿聯酋 (迪拜)", "摩洛哥"], correct: 3, explanation: "本題對照摩洛哥！摩洛哥位於北非，時區為 UTC/GMT，且其官方貨幣為『迪拉姆 (MAD)』。注意：杜拜的貨幣也是迪拉姆，但代號是 AED 且時區為 UTC+4。" },
+            { question: "一隊香港越野探險隊計劃前往南半球進行長途考察。在出發前的說明會上，領隊特別提醒隊員：『這個國家幅員遼闊，本土橫跨多達三個時區。我們第一站降落的城市並非該國的最大城市悉尼，而是其法定的政治中心首都。』請問該探險隊的目的地國家及首都是哪裡？", options: ["澳洲 — 坎培拉", "新西蘭 — 威靈頓", "加拿大 — 渥太華", "巴布亞新幾內亞 — 莫爾茲比港"], correct: 0, explanation: "根據大洋洲基本旅遊資料，澳洲橫跨三個時區 (UTC+8 至 UTC+10)，且其首都是坎培拉。新西蘭時區為 UTC+12，首都是威靈頓；加拿大雖然也橫跨多時區，但它位於北半球。" },
+            { question: "一對香港夫婦計劃前往南美洲進行長達兩個月的自助蜜月旅行。他們希望到访一個『不用特別提早申請簽證、使用葡萄牙語溝通，而且能親眼目睹亞馬遜河壯麗自然風景』的國家。在核對基本旅遊資料時，他們應尋找使用以下哪一種貨幣的旅遊目的地？", options: ["阿根廷比索 (ARS)", "智利比索 (CLP)", "巴西雷亞爾 (BRL)", "墨西哥比索 (MXN)"], correct: 2, explanation: "這是 DSE 的經典骨灰級考點！南美洲及中美洲幾乎全說西班牙語、用比索。唯獨『巴西』的官方語言是葡萄牙語，主要資源包含亞馬遜河，且使用的官方貨幣是巴西雷亞爾 (BRL)！" },
+            { question: "商務旅客陳先生剛從香港（時區 UTC+8）搭乘夜班航機前往北美某大國進行商務視察。該國東臨北大西洋、西鄰北太平洋、北接北冰洋。陳先生落地後開機看到時間，發現當地最慢的時區竟然與格林威治標準時間相差達 7 個小時（即 UTC-7）。陳先生所到的國家，其法定的官方語言組合是？", options: ["僅英語", "英語和法語", "西班牙語", "皮欽語和英語"], correct: 1, explanation: "根據地理特徵和時區資料，該北美大國東臨大西洋、西鄰太平洋、北接北冰洋，且時區橫跨 UTC-3 至 UTC-7，這百分之百指向『加拿大』。加拿大的官方語言是『英語和法語』。" },
+            { question: "在旅遊業中，了解入境衛生狀況對於旅客保障非常重要。根據世界衛生組織與旅款班筆記中有關非洲地區的提示，若旅客前往以下哪一個旅遊目的地，其基本旅遊資料特別提及『絕大部分地方是無瘧疾的，但前往其野生動物保護區時仍應聯絡有關機構採取預防感染措施』？", options: ["突尼斯", "埃及", "南非", "巴布亞新幾內亞"], correct: 2, explanation: "南非基本旅遊資料中明確註明：『南非大部分地方是無瘧疾，但始終聯絡與你打算參觀的野生動物保護區並採取措施預防感染』。" },
+            { question: "香港某中學旅款科同學正在探討『世界最高旅客輸入國』。小明發現有一個歷史悠久的北非旅遊目的地，其首都是開羅，旅客到訪該國主要觀賞古文明歷史遺蹟，但在出發前職員提醒：『必須注意黃熱、霍亂、瘧疾等傳染病，且該國使用的貨幣名稱與英國的貨幣單位字面相同。』該國使用的貨幣代號是？", options: ["SAR", "EGP", "TND", "MAD"], correct: 1, explanation: "首都是開羅的北非國家是『埃及』。埃及使用的官方貨幣是『埃及鎊』，其國際貨幣代號為 EGP（Egyptian Pound）。" },
+            { question: "某郵輪航線為大洋洲深度遊，其宣傳單張上寫著：『本航線將帶領各位旅客深入探索一個充滿古代部落文化及極具挑戰性的探險旅遊目的地。該島國鄰接印尼東部，其使用的官方貨幣非常獨特，稱為吉納 (Kina)。』請問持香港特區護照的同學，前往該國的簽證要求是？", options: ["毋須簽證可逗留3個月", "毋須簽證可逗留30天", "外國人士須簽證 (香港特區護照持有人須簽證)", "毋須簽證可逗留1個月"], correct: 2, explanation: "出現『部落文化』、『印尼東部』、『貨幣：吉納』，指向『巴布亞新幾內亞』。在筆記中，巴布亞新幾內亞是明確標註香港特區護照持有人『須簽證』的國家。" },
+            { question: "一商務考察團正身處一個位於西歐的著名旅遊大國。該國北部接壤比利時，西部為比斯開灣，東面與意大利為鄰。隨團的旅款顧問向隊員介紹：『如果我們要去考察當地的著名旅遊資源，除了各大世界級藝術與歷史建築物之外，前往當地的葡萄牙園體驗消閒康樂也是極高價值的活動。』該大國的首都是？", options: ["羅馬", "馬德里", "巴黎", "拉巴特"], correct: 2, explanation: "根據地理邊界描述（北鄰比利時、西鄰比斯開灣、東鄰意大利）以及特色資源『葡萄園』，此國家必定是『法國』，而法國的首都是『巴黎』。" }
+        ];
+
+        // --- 全域狀態變數 ---
+        let flashArray = [...countriesDatabase];
+        let quizArray = [...quizQuestions];
+        
+        let currentFlashIndex = 0;
+        let currentQuizIndex = 0;
+        let quizScore = 0;
+        let quizHasAnswered = false;
+
+        // 遊戲三特有變數
+        let timerGameInterval = null;
+        let timerSecondsLeft = 30;
+        let timerScore = 0;
+        let timerCurrentCorrectTimeStr = "";
+        let timerHasAnswered = false;
+
+        // --- 啟動洗牌 ---
+        function shuffleAll() {
+            flashArray.sort(() => Math.random() - 0.5);
+            quizArray.sort(() => Math.random() - 0.5);
+        }
+
+        // --- 網頁導航切換器 ---
+        function switchGame(gameType) {
+            // 清理定時器
+            if(timerGameInterval) { clearInterval(timerGameInterval); timerGameInterval = null; }
+            
+            document.getElementById('windowFlashcard').classList.remove('active');
+            document.getElementById('windowQuiz').classList.remove('active');
+            document.getElementById('windowTimer').classList.remove('active');
+            document.getElementById('navFlash').className = '';
+            document.getElementById('navQuiz').className = '';
+            document.getElementById('navTimer').className = '';
+
+            if (gameType === 'flashcard') {
+                document.getElementById('windowFlashcard').classList.add('active');
+                document.getElementById('navFlash').className = 'active-flash';
+                updateFlashCard();
+            } else if (gameType === 'quiz') {
+                document.getElementById('windowQuiz').classList.add('active');
+                document.getElementById('navQuiz').className = 'active-quiz';
+                updateQuizQuestion();
+            } else if (gameType === 'timer') {
+                document.getElementById('windowTimer').classList.add('active');
+                document.getElementById('navTimer').className = 'active-timer';
+                resetTimerGameUI();
+            }
+        }
+
+        // ==================== 遊戲一：閃卡邏輯 ====================
+        function updateFlashCard() {
+            document.getElementById('card').classList.remove('flipped');
+            setTimeout(() => {
+                const data = flashArray[currentFlashIndex];
+                document.getElementById('examTag').innerText = `模擬線索情境 #${currentFlashIndex + 1}`;
+                document.getElementById('clue1').innerText = data.clues[0];
+                document.getElementById('clue2').innerText = data.clues[1];
+                document.getElementById('clue3').innerText = data.clues[2];
+                document.getElementById('ansRegion').innerText = `【${data.region}】`;
+                document.getElementById('ansCountry').innerText = data.country;
+                document.getElementById('ansCapital').innerText = data.capital;
+                document.getElementById('ansTimezone').innerText = data.timezone;
+                document.getElementById('ansTip').innerText = data.tip;
+
+                document.getElementById('flashProgressText').innerText = `記憶進度：${currentFlashIndex + 1} / ${flashArray.length}`;
+                document.getElementById('flashProgressFill').style.width = `${((currentFlashIndex + 1) / flashArray.length) * 100}%`;
+            }, 150);
+        }
+        function flipCard() { document.getElementById('card').classList.toggle('flipped'); }
+        function nextFlashCard() {
+            if (currentFlashIndex < flashArray.length - 1) { currentFlashIndex++; updateFlashCard(); } 
+            else { alert("🎉 你已刷完 21 國線索卡！將重新洗牌。"); flashArray.sort(() => Math.random() - 0.5); currentFlashIndex = 0; updateFlashCard(); }
+        }
+        function prevFlashCard() { currentFlashIndex = (currentFlashIndex > 0) ? currentFlashIndex - 1 : flashArray.length - 1; updateFlashCard(); }
+
+        // ==================== 遊戲二：測驗邏輯 ====================
+        function updateQuizQuestion() {
+            quizHasAnswered = false;
+            document.getElementById('quizNextBtn').style.display = 'none';
+            document.getElementById('explanationBox').style.display = 'none';
+            
+            const currentData = quizArray[currentQuizIndex];
+            document.getElementById('quizProgressText').innerText = `問題 ${currentQuizIndex + 1} / ${quizArray.length}`;
+            document.getElementById('scoreText').innerText = `得分：${quizScore}`;
+            document.getElementById('quizProgressFill').style.width = `${((currentQuizIndex + 1) / quizArray.length) * 100}%`;
+            document.getElementById('questionText').innerText = currentData.question;
+            
+            const optionsContainer = document.getElementById('optionsList');
+            optionsContainer.innerHTML = '';
+            currentData.options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.className = 'option-btn';
+                button.innerText = `${String.fromCharCode(65 + index)}. ${option}`;
+                button.onclick = () => checkQuizAnswer(index, button);
+                optionsContainer.appendChild(button);
+            });
+        }
+        function checkQuizAnswer(selectedIndex, clickedButton) {
+            if (quizHasAnswered) return;
+            quizHasAnswered = true;
+            const currentData = quizArray[currentQuizIndex];
+            const allButtons = document.querySelectorAll('.option-btn');
+            allButtons.forEach(btn => btn.disabled = true);
+            
+            if (selectedIndex === currentData.correct) {
+                clickedButton.classList.add('correct'); quizScore += 10;
+                document.getElementById('scoreText').innerText = `得分：${quizScore}`;
+            } else {
+                clickedButton.classList.add('wrong'); allButtons[currentData.correct].classList.add('correct');
+            }
+            document.getElementById('explanationText').innerText = currentData.explanation;
+            document.getElementById('explanationBox').style.display = 'block';
+            document.getElementById('quizNextBtn').style.display = 'inline-block';
+        }
+        function loadNextQuizQuestion() {
+            if (currentQuizIndex < quizArray.length - 1) { currentQuizIndex++; updateQuizQuestion(); } 
+            else { alert(`🏁 測驗結束！最終總分：${quizScore} 分！`); quizArray.sort(() => Math.random() - 0.5); currentQuizIndex = 0; quizScore = 0; updateQuizQuestion(); }
+        }
+
+        // ==================== 遊戲三：時區計時賽核心邏輯 ====================
+        function resetTimerGameUI() {
+            document.getElementById('timerStartScreen').style.display = 'block';
+            document.getElementById('timerGameplayScreen').style.display = 'none';
+            timerScore = 0;
+        }
+
+        function startTimerGame() {
+            document.getElementById('timerStartScreen').style.display = 'none';
+            document.getElementById('timerGameplayScreen').style.display = 'block';
+            timerScore = 0;
+            timerSecondsLeft = 30;
+            document.getElementById('timerScoreText').innerText = `得分：${timerScore}`;
+            
+            // 啟動 30 秒倒計時
+            document.getElementById('countdownDisplay').innerText = `剩餘時間：${timerSecondsLeft} 秒`;
+            document.getElementById('countdownDisplay').className = "time-countdown normal";
+            
+            timerGameInterval = setInterval(() => {
+                timerSecondsLeft--;
+                if (timerSecondsLeft <= 10) {
+                    document.getElementById('countdownDisplay').className = "time-countdown"; // 變紅警告
+                }
+                if (timerSecondsLeft <= 0) {
+                    clearInterval(timerGameInterval);
+                    document.getElementById('countdownDisplay').innerText = `時間到！`;
+                    alert(`⏱️ 時間到！計時賽結束！\n你在 30 秒內答對並獲得了 ${timerScore} 分！`);
+                    resetTimerGameUI();
+                } else {
+                    document.getElementById('countdownDisplay').innerText = `剩餘時間：${timerSecondsLeft} 秒`;
+                }
+            }, 1000);
+
+            generateTimerQuestion();
+        }
+
+        function generateTimerQuestion() {
+            timerHasAnswered = false;
+            document.getElementById('timerExplText').innerText = "選出答案後將在此顯示計算法。";
+            
+            // 隨機抽選一個國家
+            const randomCountry = countriesDatabase[Math.floor(Math.random() * countriesDatabase.length)];
+            
+            // 隨機生成一個香港基準時間 (1 到 12 小時, AM 或 PM, 週一或週二)
+            const hkHour = Math.floor(Math.random() * 12) + 1; 
+            const hkAmpm = Math.random() > 0.5 ? "上午" : "下午";
+            const hkDayStr = Math.random() > 0.5 ? "週一" : "週二";
+            
+            // 渲染題目畫面
+            document.getElementById('hkTimeDisplay').innerText = `${hkAmpm} ${hkHour.toString().padStart(2, '0')}:00 (${hkDayStr})`;
+            document.getElementById('targetCountryDisplay').innerText = `${randomCountry.country} (${randomCountry.capital})`;
+            document.getElementById('targetTzHint').innerText = `筆記記載時區：${randomCountry.timezone}`;
+
+            // 核心算法：將隨機生成的香港時間轉化為絕對 24 小時制
+            let hkHour24 = (hkAmpm === "下午" && hkHour !== 12) ? hkHour + 12 : hkHour;
+            if (hkAmpm === "上午" && hkHour === 12) hkHour24 = 0;
+            let hkDayInt = (hkDayStr === "週一") ? 1 : 2;
+
+            // 計算目標時差 (目標時區減去香港的 UTC+8)
+            let tzDiff = randomCountry.tzValue - 8;
+            
+            // 計算目標國家的當地時間
+            let targetHour24 = hkHour24 + tzDiff;
+            let targetDayInt = hkDayInt;
+
+            if (targetHour24 >= 24) {
+                targetHour24 -= 24; targetDayInt += 1;
+            } else if (targetHour24 < 0) {
+                targetHour24 += 24; targetDayInt -= 1;
+            }
+
+            // 將結果格式化為字串
+            let targetDayStr = "週一";
+            if (targetDayInt === 0) targetDayStr = "週日";
+            else if (targetDayInt === 2) targetDayStr = "週二";
+            else if (targetDayInt === 3) targetDayStr = "週三";
+
+            let targetAmpm = "上午";
+            let targetHour12 = targetHour24;
+            if (targetHour24 >= 12) {
+                targetAmpm = "下午";
+                targetHour12 = (targetHour24 === 12) ? 12 : targetHour24 - 12;
+            } else if (targetHour24 === 0) {
+                targetHour12 = 12;
+            }
+            
+            timerCurrentCorrectTimeStr = `${targetAmpm} ${targetHour12.toString().padStart(2, '0')}:00 (${targetDayStr})`;
+
+            // 製造干擾項答案
+            let optionsSet = new Set();
+            optionsSet.add(timerCurrentCorrectTimeStr);
+
+            // 隨機加減小時或日期生成 3 個干擾項
+            while(optionsSet.size < 4) {
+                let fakeHour24 = (targetHour24 + (Math.floor(Math.random() * 5) - 2) + 24) % 24;
+                let fakeDayInt = targetDayInt + (Math.floor(Math.random() * 3) - 1);
+                
+                let fDayStr = "週一";
+                if (fakeDayInt === 0) fDayStr = "週日";
+                else if (fakeDayInt === 2) fDayStr = "週二";
+                else if (fakeDayInt === 3) fDayStr = "週三";
+
+                let fAmpm = "上午";
+                let fHour12 = fakeHour24;
+                if (fakeHour24 >= 12) {
+                    fAmpm = "下午"; fHour12 = (fakeHour24 === 12) ? 12 : fakeHour24 - 12;
+                } else if (fakeHour24 === 0) { fHour12 = 12; }
+                
+                optionsSet.add(`${fAmpm} ${fHour12.toString().padStart(2, '0')}:00 (${fDayStr})`);
+            }
+
+            // 打亂選項渲染按鈕
+            const optionsArray = Array.from(optionsSet).sort(() => Math.random() - 0.5);
+            const gridContainer = document.getElementById('timeOptionsGrid');
+            gridContainer.innerHTML = '';
+
+            optionsArray.forEach(optText => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-time-option';
+                btn.innerText = optText;
+                btn.onclick = () => handleTimerAnswer(optText, btn, randomCountry, tzDiff);
+                gridContainer.appendChild(btn);
+            });
+        }
+
+        function handleTimerAnswer(selectedText, clickedBtn, countryData, tzDiff) {
+            if (timerHasAnswered || timerSecondsLeft <= 0) return;
+            timerHasAnswered = true;
+
+            const allBtns = document.querySelectorAll('.btn-time-option');
+            allBtns.forEach(b => b.disabled = true);
+
+            // 計算思路文字解析
+            let signStr = tzDiff >= 0 ? `加 ${tzDiff}` : `減 ${Math.abs(tzDiff)}`;
+            let explText = `目標國家 ${countryData.country} 的核心時區為 ${countryData.timezone}。相比香港 (UTC+8)，時差計算應為【香港時間 ${signStr} 小時】。因此正確答案為：${timerCurrentCorrectTimeStr}。`;
+
+            if (selectedText === timerCurrentCorrectTimeStr) {
+                clickedBtn.classList.add('correct');
+                timerScore += 10; // 答對加 10 分
+                document.getElementById('timerScoreText').innerText = `得分：${timerScore}`;
+                document.getElementById('timerExplText').innerText = `🎯 答對了！加 10 分！\n${explText}`;
+            } else {
+                clickedBtn.classList.add('wrong');
+                allBtns.forEach(b => { if(b.innerText === timerCurrentCorrectTimeStr) b.classList.add('correct'); });
+                document.getElementById('timerExplText').innerText = `❌ 答錯了！\n${explText}`;
+            }
+
+            // 1.8 秒後自動切換到下一條隨機時區題目，爭分奪秒！
+            setTimeout(() => {
+                if (timerSecondsLeft > 0) {
+                    generateTimerQuestion();
+                }
+            }, 1800);
+        }
+
+        // --- 初始化 ---
+        shuffleAll();
+        updateFlashCard();
+    </script>
+</body>
+</html>
